@@ -79,6 +79,6 @@
     await pause(PAUSE_MS[0] + Math.random() * (PAUSE_MS[1] - PAUSE_MS[0]));
   }
   console.log(`Terminé : ${total} personnes. Mettez les fichiers téléchargés dans un dossier « pages », puis :\n` +
-              `python statistiques/geneanet_liste.py pages --sortie resultat`);
+              `python base/creer_base.py pages --sortie resultat`);
   document.title = `Terminé — ${total} personnes`;
 })();

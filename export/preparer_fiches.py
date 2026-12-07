@@ -6,7 +6,7 @@ Usage :
   --nom NOM   les porteurs du nom, leurs conjoints et leurs parents (répétable)
   --sosa      les ancêtres directs de la souche (personnes ayant un numéro Sosa)
   --tout      toutes les personnes (le script lit alors lui-même la liste sur Geneanet)
-La base doit venir de geneanet_liste.py (chaque fiche y garde sa référence Geneanet, REFN).
+La base doit venir de base/creer_base.py (chaque fiche y garde sa référence Geneanet, REFN).
 """
 import argparse
 import json

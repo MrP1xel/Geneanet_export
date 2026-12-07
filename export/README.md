@@ -24,7 +24,7 @@ Le script tourne **dans votre navigateur, sur la page Geneanet déjà ouverte**.
    - Un fichier est téléchargé toutes les 20 pages : `PROPRIETAIRE_liste_p001-020.html`, `…_p021-040.html`, etc. Si le navigateur le demande, **autorisez les téléchargements multiples**.
    - À la fin, la console affiche `Terminé : N personnes`.
 
-5. **Rangez les fichiers.** Mettez tous les fichiers téléchargés dans un même dossier, par exemple `pages/`, puis passez à l'étape 2 : [compiler les statistiques](../statistiques/README.md).
+5. **Rangez les fichiers.** Mettez tous les fichiers téléchargés dans un même dossier, par exemple `pages/`, puis passez à l'étape 2 : [mettre en base SQLite](../base/README.md).
 
 ## En cas d'arrêt
 Si Geneanet ne répond plus (coupure réseau, vérification anti-robots), le script enregistre ce qu'il a déjà récupéré. La console affiche alors : `Arrêt à la page 57 … relancez avec DEBUT = 57`.
@@ -48,7 +48,7 @@ Les réglages se trouvent en haut du script :
 ## Aller plus loin : les fiches individuelles (facultatif)
 La liste ne donne que les **années**. Les dates complètes, les lieux, les professions, les notes et les sources sont sur la fiche de chaque personne. Deux outils les récupèrent :
 
-1. Construisez d'abord la base (étape 2), puis préparez la sélection de fiches :
+1. Créez d'abord la base ([étape 2](../base/README.md)), puis préparez la sélection de fiches :
    ```bash
    python export/preparer_fiches.py resultat/genealogie.db fiches_martin.js --nom MARTIN --sosa
    ```
@@ -56,4 +56,4 @@ La liste ne donne que les **années**. Les dates complètes, les lieux, les prof
    - `--sosa` : les ancêtres directs ;
    - `--tout` : tout l'arbre, mais comptez environ 2,6 s par fiche, soit près de 50 h pour 70 000 personnes.
 2. Sur n'importe quelle page de l'arbre, collez `fiches_martin.js` dans la console. Un fichier est téléchargé toutes les 200 fiches. En cas d'arrêt, mettez le numéro indiqué dans `DEBUT` et relancez.
-3. Mettez ces fichiers dans un dossier `fiches/` et ajoutez `--fiches fiches` à la commande de l'étape 2.
+3. Mettez ces fichiers dans un dossier `fiches/` et recréez la base : `python base/creer_base.py pages --fiches fiches --sortie resultat`.

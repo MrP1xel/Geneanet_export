@@ -397,7 +397,7 @@ def main():
     ged, gdb, page = sortie / "arbre.ged", sortie / "genealogie.db", sortie / "arbre.html"
     ids = ecrire_gedcom(personnes, familles, ged, arbre or "geneanet", fiches)
     subprocess.run([sys.executable, str(ICI / "gedcom_to_sqlite.py"), str(ged), str(gdb)], check=True)
-    cmd = [sys.executable, str(ICI / "build_html.py"), str(gdb), str(page),
+    cmd = [sys.executable, str(ICI.parent / "statistiques" / "build_html.py"), str(gdb), str(page),
            "--titre", a.titre or f"Arbre généalogique ({arbre or 'Geneanet'})"]
     if a.racine:
         cands = [c for c, p in personnes.items() if p["cle_nom"] == norm(a.racine)]

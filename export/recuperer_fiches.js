@@ -105,6 +105,6 @@
     await attendre();
   }
   console.log(`Terminé. Mettez les fichiers « ${arbre}_fiches_… » dans un dossier « fiches », puis :\n` +
-              `python statistiques/geneanet_liste.py pages --fiches fiches --sortie resultat`);
+              `python base/creer_base.py pages --fiches fiches --sortie resultat`);
   document.title = "Terminé — fiches récupérées";
 })();
