@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f6f5f2; --surface: #ffffff; --surface-2: #f0eee9; --border: #dedbd3;
+  --text: #191919; --text-2: #666666; --grid: #e6e3dc;
+  --accent: #257de0; --man: #257de0; --woman: #f47230; --unk: #9a9a9a;
+  --focus: #191919; --link: #b9b4a8;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --bg: #121212; --surface: #1c1c1c; --surface-2: #262626; --border: #383838;
+    --text: #efefef; --text-2: #9c9c9c; --grid: #2e2e2e;
+    --accent: #338ced; --man: #338ced; --woman: #e76624; --unk: #8a8a8a;
+    --focus: #efefef; --link: #555;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #121212; --surface: #1c1c1c; --surface-2: #262626; --border: #383838;
+  --text: #efefef; --text-2: #9c9c9c; --grid: #2e2e2e;
+  --accent: #338ced; --man: #338ced; --woman: #e76624; --unk: #8a8a8a;
+  --focus: #efefef; --link: #555;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); display: flex; flex-direction: column; }
+header { display: flex; align-items: center; gap: 16px; padding: 10px 18px; background: var(--surface); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+header h1 { font-size: 17px; margin: 0; font-weight: 650; }
+nav { display: flex; gap: 4px; }
+nav button { border: 0; background: none; color: var(--text-2); font: inherit; padding: 6px 12px; border-radius: 6px; cursor: pointer; }
+nav button.on { background: var(--surface-2); color: var(--text); font-weight: 600; }
+.search { position: relative; margin-left: auto; }
+.search input { width: 260px; padding: 7px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); font: inherit; }
+.results { position: absolute; right: 0; top: 36px; width: 340px; max-height: 360px; overflow: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.15); z-index: 20; display: none; }
+.results div { padding: 7px 10px; cursor: pointer; border-bottom: 1px solid var(--grid); }
+.results div:hover, .results div.sel { background: var(--surface-2); }
+.results small { color: var(--text-2); }
+main { flex: 1; min-height: 0; position: relative; }
+section { position: absolute; inset: 0; display: none; }
+section.on { display: flex; }
+
+/* Arbre */
+#tree { flex-direction: row; }
+#canvas { flex: 1; position: relative; overflow: hidden; cursor: grab; }
+#canvas.drag { cursor: grabbing; }
+#canvas svg { width: 100%; height: 100%; display: block; }
+.toolbar { position: absolute; left: 12px; top: 12px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; z-index: 5; }
+.toolbar button, .toolbar select { font: inherit; font-size: 13px; padding: 4px 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); border-radius: 5px; cursor: pointer; }
+.toolbar label { font-size: 12px; color: var(--text-2); }
+.legend { position: absolute; left: 12px; bottom: 12px; font-size: 12px; color: var(--text-2); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; display: flex; gap: 12px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+.node { cursor: pointer; }
+.node rect.box { fill: var(--surface); stroke: var(--border); stroke-width: 1; }
+.node:hover rect.box { stroke: var(--text-2); }
+.node.focus rect.box { stroke: var(--focus); stroke-width: 2; }
+.node text { fill: var(--text); font-size: 13px; }
+.node text.sub { fill: var(--text-2); font-size: 11px; }
+.node text.more { fill: var(--text-2); font-size: 14px; font-weight: 700; }
+.edge { fill: none; stroke: var(--link); stroke-width: 1.5; }
+.edge.spouse { stroke-dasharray: 4 3; }
+.colhead { fill: var(--text-2); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+#panel { width: 360px; border-left: 1px solid var(--border); background: var(--surface); overflow: auto; padding: 18px; }
+#panel h2 { margin: 0 0 2px; font-size: 19px; }
+#panel h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-2); margin: 18px 0 6px; }
+#panel .meta { color: var(--text-2); }
+#panel ul { list-style: none; padding: 0; margin: 0; }
+#panel li { padding: 4px 0; border-bottom: 1px solid var(--grid); }
+#panel a { color: var(--accent); cursor: pointer; text-decoration: none; }
+#panel a:hover { text-decoration: underline; }
+.ev b { font-weight: 600; } .ev .pl { color: var(--text-2); font-size: 12.5px; display: block; }
+.note { white-space: pre-wrap; font-size: 13px; background: var(--surface-2); padding: 8px; border-radius: 6px; margin-top: 6px; }
+.chip { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 10px; background: var(--surface-2); color: var(--text-2); margin-left: 6px; vertical-align: 2px; }
+
+/* Statistiques */
+#stats { overflow: auto; display: none; }
+#stats.on { display: block; }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 22px 20px 60px; }
+.wrap h2 { font-size: 15px; margin: 30px 0 12px; font-weight: 650; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.tile { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+.tile .k { font-size: 12px; color: var(--text-2); }
+.tile .v { font-size: 24px; font-weight: 650; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.tile .s { font-size: 12px; color: var(--text-2); margin-top: 2px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 14px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; min-width: 0; }
+.card h3 { margin: 0 0 2px; font-size: 14px; font-weight: 620; }
+.card .desc { font-size: 12px; color: var(--text-2); margin-bottom: 10px; }
+.card svg { display: block; width: 100%; overflow: visible; }
+.card svg text { fill: var(--text-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.card svg text.lbl { fill: var(--text); }
+.card svg .gridl { stroke: var(--grid); stroke-width: 1; }
+.card svg .hit { fill: transparent; }
+.card svg .bar { transition: opacity .1s; }
+.card svg g.m:hover .bar { opacity: .8; }
+.card .lg { font-size: 12px; color: var(--text-2); display: flex; gap: 14px; margin-bottom: 6px; }
+.card .lg i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.card .tog { float: right; font-size: 11px; color: var(--accent); cursor: pointer; border: 0; background: none; font: inherit; font-size: 11px; }
+table.t { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.t th { text-align: left; color: var(--text-2); font-weight: 500; font-size: 12px; border-bottom: 1px solid var(--border); padding: 4px 6px; }
+table.t td { padding: 4px 6px; border-bottom: 1px solid var(--grid); font-variant-numeric: tabular-nums; }
+table.t td.n, table.t th.n { text-align: right; }
+table.t a { color: var(--accent); cursor: pointer; }
+#tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 9px; font-size: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.15); display: none; z-index: 50; max-width: 280px; }
+#tip b { font-variant-numeric: tabular-nums; }
+
+/* Index */
+#index { overflow: auto; display: none; }
+#index.on { display: block; }
+#index input { padding: 7px 10px; width: 320px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; margin-bottom: 12px; }
+#index table.t { background: var(--surface); }
+#index th { cursor: pointer; user-select: none; }
+@media (max-width: 800px) { #panel { display: none; } .search input { width: 160px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title"></h1>
+  <nav>
+    <button data-tab="tree" class="on">Arbre</button>
+    <button data-tab="stats">Statistiques</button>
+    <button data-tab="index">Index</button>
+  </nav>
+  <div class="search">
+    <input id="q" placeholder="Rechercher une personne…" autocomplete="off">
+    <div class="results" id="res"></div>
+  </div>
+  <button id="theme" title="Thème clair/sombre" style="border:1px solid var(--border);background:var(--bg);color:var(--text);border-radius:6px;padding:5px 9px;cursor:pointer">◐</button>
+</header>
+<main>
+  <section id="tree" class="on">
+    <div id="canvas">
+      <div class="toolbar">
+        <label>Ascendants <select id="up"></select></label>
+        <label>Descendants <select id="down"></select></label>
+        <button id="fit">Ajuster</button>
+        <button id="home">Racine</button>
+        <button id="back" title="Personne précédente">←</button>
+      </div>
+      <svg id="svg"><g id="vp"></g></svg>
+      <div class="legend"><span><i style="background:var(--man)"></i>Homme</span><span><i style="background:var(--woman)"></i>Femme</span><span>▸ ascendance / ◂ descendance au-delà</span><span>Glisser pour déplacer · molette pour zoomer · clic pour centrer</span></div>
+    </div>
+    <aside id="panel"></aside>
+  </section>
+  <section id="stats"><div class="wrap" id="statsWrap"></div></section>
+  <section id="index"><div class="wrap"><input id="iq" placeholder="Filtrer (nom, lieu, année)…"><div id="itab"></div></div></section>
+</main>
+<div id="tip"></div>
+<script>
+const DATA = /*__DATA__*/null;
+const P = new Map(), F = new Map();
+DATA.persons.forEach(p => P.set(p.id, p));
+DATA.families.forEach(f => F.set(f.id, f));
+document.getElementById('title').textContent = DATA.title;
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt = n => n == null || isNaN(n) ? '–' : Number(n).toLocaleString('fr-FR', {maximumFractionDigits: 1});
+
+// ---------- Accès aux données ----------
+const firstEv = (p, tags) => { for (const t of tags) { const e = p.e.find(e => e.t === t && (e.y || e.d || e.p)); if (e) return e; } return null; };
+DATA.persons.forEach(p => {
+  p.birth = firstEv(p, ['BIRT', 'CHR', 'BAPM']);
+  p.death = firstEv(p, ['DEAT', 'BURI']);
+  p.by = p.birth?.y ?? null; p.dy = p.death?.y ?? null;
+  p.dead = !!p.death || p.e.some(e => e.t === 'DEAT');
+  p.name = [p.g, p.s].filter(Boolean).join(' ') || '(sans nom)';
+});
+DATA.families.forEach(f => { f.marr = f.e.find(e => e.t === 'MARR') || null; });
+const parents = p => { const f = p && F.get(p.c); return f ? [P.get(f.h), P.get(f.w)] : [undefined, undefined]; };
+const KIDS = new Map();
+DATA.persons.forEach(p => KIDS.set(p.id, p.f.flatMap(fid => F.get(fid)?.c || []).map(id => P.get(id)).filter(Boolean)));
+const childrenOf = p => KIDS.get(p.id) || [];
+const spouses = p => p.f.map(fid => { const f = F.get(fid); if (!f) return null; return { fam: f, sp: P.get(f.h === p.id ? f.w : f.h) }; }).filter(Boolean);
+const siblings = p => { const f = F.get(p.c); return f ? f.c.filter(id => id !== p.id).map(id => P.get(id)).filter(Boolean) : []; };
+const life = p => { const b = p.birth ? (p.birth.q && p.birth.q !== 'INT' ? '~' : '') + (p.by ?? '?') : ''; const d = p.dead ? (p.dy ?? '?') : ''; return b || d ? `${b || '?'} – ${d}` : ''; };
+const city = e => e?.p ? e.p.split(',')[0].trim() : '';
+const DATE_FR = {JAN:'janv.',FEB:'févr.',MAR:'mars',APR:'avr.',MAY:'mai',JUN:'juin',JUL:'juil.',AUG:'août',SEP:'sept.',OCT:'oct.',NOV:'nov.',DEC:'déc.',ABT:'vers',EST:'estimé',CAL:'calculé',BEF:'avant',AFT:'après',BET:'entre',AND:'et',FROM:'de',TO:'à',INT:''};
+const dateFr = d => d ? d.replace(/@#D[^@]*@/g, '').replace(/\b[A-Z]{2,4}\b/g, w => DATE_FR[w] ?? w).trim() : '';
+
+// ---------- Arbre ----------
+const W = 210, H = 54, GX = 50, GY = 12;
+let focusId = DATA.root, upGen = 4, downGen = 2, history = [];
+const svg = $('#svg'), vp = $('#vp');
+let view = { x: 0, y: 0, k: 1 };
+for (let i = 1; i <= 12; i++) $('#up').add(new Option(i, i));
+for (let i = 0; i <= 8; i++) $('#down').add(new Option(i, i));
+$('#up').value = upGen; $('#down').value = downGen;
+$('#up').onchange = e => { upGen = +e.target.value; render(true); };
+$('#down').onchange = e => { downGen = +e.target.value; render(true); };
+$('#fit').onclick = () => fit();
+$('#home').onclick = () => setFocus(DATA.root);
+$('#back').onclick = () => { if (history.length) { focusId = history.pop(); render(true); } };
+
+function layout(rootNode) {
+  // arbre « tidy » : chaque feuille prend une ligne, chaque parent se centre sur ses enfants
+  let cursor = 0;
+  (function walk(n) {
+    if (!n.kids.length) { n.y = cursor; cursor += H + GY; return; }
+    n.kids.forEach(walk);
+    n.y = (n.kids[0].y + n.kids[n.kids.length - 1].y) / 2;
+  })(rootNode);
+  const shift = rootNode.y;
+  (function sh(n) { n.y -= shift; n.kids.forEach(sh); })(rootNode);
+}
+function ancTree(p, d) {
+  const n = { p, kids: [], d, more: false };
+  const [fa, mo] = parents(p);
+  if (d < upGen) { [fa, mo].forEach(x => x && n.kids.push(ancTree(x, d + 1))); }
+  else n.more = !!(fa || mo);
+  return n;
+}
+function descTree(p, d) {
+  const n = { p, kids: [], d, more: false };
+  const ch = childrenOf(p);
+  if (d < downGen) ch.forEach(c => n.kids.push(descTree(c, d + 1)));
+  else n.more = ch.length > 0;
+  return n;
+}
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent && parent.appendChild(e); return e; }
+function trunc(s, n) { return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+function drawNode(p, x, y, opts = {}) {
+  const g = el('g', { class: 'node' + (p.id === focusId ? ' focus' : ''), transform: `translate(${x - W / 2},${y - H / 2})` }, vp);
+  el('rect', { class: 'box', width: W, height: H, rx: 7 }, g);
+  el('rect', { width: 5, height: H - 10, x: 5, y: 5, rx: 2, fill: p.x === 'M' ? 'var(--man)' : p.x === 'F' ? 'var(--woman)' : 'var(--unk)' }, g);
+  const t = el('text', { x: 18, y: 19 }, g); t.textContent = trunc(p.name, 27);
+  const s = el('text', { x: 18, y: 35, class: 'sub' }, g); s.textContent = trunc([life(p), opts.label].filter(Boolean).join(' · '), 34);
+  const s2 = el('text', { x: 18, y: 48, class: 'sub' }, g); s2.textContent = trunc(city(p.birth) || p.o || '', 34);
+  if (opts.moreRight) { const m = el('text', { x: W - 14, y: H / 2 + 5, class: 'more' }, g); m.textContent = '▸'; }
+  if (opts.moreLeft) { const m = el('text', { x: W - 26, y: H / 2 + 5, class: 'more' }, g); m.textContent = '◂'; }
+  const title = el('title', {}, g); title.textContent = p.name + (life(p) ? ' (' + life(p) + ')' : '');
+  g.addEventListener('click', ev => { if (!dragged) setFocus(p.id); });
+  return g;
+}
+function edge(x1, y1, x2, y2, cls = 'edge') {
+  const mx = (x1 + x2) / 2;
+  el('path', { class: cls, d: `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}` }, vp);
+}
+let bounds = null;
+function render(refit) {
+  const p = P.get(focusId); if (!p) return;
+  vp.innerHTML = '';
+  location.hash = encodeURIComponent(focusId);
+  const anc = ancTree(p, 0); layout(anc);
+  const des = descTree(p, 0); layout(des);
+  const xs = [], ys = [];
+  const step = W + GX;
+  // colonne centrale : frères/sœurs au-dessus, conjoints en dessous
+  const sibs = siblings(p), sps = spouses(p);
+  // ascendance (vers la droite)
+  (function dA(n) { n.kids.forEach(k => { edge(n.d * step + W / 2, n.y, k.d * step - W / 2, k.y); dA(k); }); })(anc);
+  (function dA(n) { if (n.d) drawNode(n.p, n.d * step, n.y, { moreRight: n.more }); xs.push(n.d * step); ys.push(n.y); n.kids.forEach(dA); })(anc);
+  // descendance (vers la gauche)
+  (function dD(n) { n.kids.forEach(k => { edge(-n.d * step - W / 2, n.y, -k.d * step + W / 2, k.y); dD(k); }); })(des);
+  (function dD(n) { if (n.d) drawNode(n.p, -n.d * step, n.y, { moreLeft: n.more }); xs.push(-n.d * step); ys.push(n.y); n.kids.forEach(dD); })(des);
+  // conjoints : sous la personne
+  sps.forEach((s, i) => {
+    const y = (H + GY + 8) * (i + 1) + 4;
+    if (s.sp) {
+      el('path', { class: 'edge spouse', d: `M${-W / 2 + 14},${H / 2} L${-W / 2 + 14},${y}` }, vp);
+      const m = s.fam.marr; drawNode(s.sp, 0, y + H / 2, { label: '∞ ' + (m?.y ?? '') });
+      ys.push(y + H);
+    }
+  });
+  // frères et sœurs : empilés au-dessus de la personne
+  if (sibs.length) {
+    const y0 = -H / 2 - 22 - sibs.length * (H + GY);
+    const hd = el('text', { class: 'colhead', x: -W / 2, y: y0 - 8 }, vp); hd.textContent = 'Frères et sœurs';
+    sibs.forEach((s, i) => drawNode(s, 0, y0 + H / 2 + i * (H + GY), {}));
+    ys.push(y0 - 20);
+  }
+  drawNode(p, 0, 0);
+  // en-têtes de colonnes
+  const top = Math.min(...ys) - H;
+  for (let d = 1; d <= upGen && d <= maxDepth(anc); d++) { const t = el('text', { class: 'colhead', x: d * step - W / 2, y: top }, vp); t.textContent = genName(d); }
+  for (let d = 1; d <= downGen && d <= maxDepth(des); d++) { const t = el('text', { class: 'colhead', x: -d * step - W / 2, y: top }, vp); t.textContent = d === 1 ? 'Enfants' : d === 2 ? 'Petits-enfants' : `Descendants (gén. ${d})`; }
+  bounds = { x0: Math.min(0, ...xs) - W / 2 - 20, x1: Math.max(0, ...xs) + W / 2 + 20, y0: top - 20, y1: Math.max(...ys, 0) + H + 20 };
+  panel(p);
+  if (refit) fit();
+}
+function maxDepth(n) { return n.kids.length ? 1 + Math.max(...n.kids.map(maxDepth)) : 0; }
+function genName(d) { return ['', 'Parents', 'Grands-parents', 'Arrière-grands-parents'][d] || `Ascendants (gén. ${d})`; }
+function setFocus(id) { if (id === focusId) { render(false); return; } history.push(focusId); focusId = id; showTab('tree'); render(true); }
+function apply() { vp.setAttribute('transform', `translate(${view.x},${view.y}) scale(${view.k})`); }
+function fit() {
+  if (!bounds) return;
+  const r = svg.getBoundingClientRect();
+  const k = Math.min(1.1, r.width / (bounds.x1 - bounds.x0), r.height / (bounds.y1 - bounds.y0 + 60));
+  view.k = Math.max(k, 0.15);
+  view.x = r.width / 2 - ((bounds.x0 + bounds.x1) / 2) * view.k;
+  view.y = (r.height + 30) / 2 - ((bounds.y0 + bounds.y1) / 2) * view.k;
+  apply();
+}
+let dragging = false, dragged = false, last;
+svg.addEventListener('pointerdown', e => { dragging = true; dragged = false; last = [e.clientX, e.clientY]; });
+window.addEventListener('pointermove', e => { if (!dragging) return; const dx = e.clientX - last[0], dy = e.clientY - last[1]; if (Math.abs(dx) + Math.abs(dy) > 3) { dragged = true; $('#canvas').classList.add('drag'); } view.x += dx; view.y += dy; last = [e.clientX, e.clientY]; apply(); });
+window.addEventListener('pointerup', () => { dragging = false; $('#canvas').classList.remove('drag'); setTimeout(() => dragged = false, 0); });
+svg.addEventListener('wheel', e => {
+  e.preventDefault();
+  const r = svg.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+  const k2 = Math.min(3, Math.max(0.1, view.k * Math.exp(-e.deltaY * 0.0015)));
+  view.x = mx - (mx - view.x) * k2 / view.k; view.y = my - (my - view.y) * k2 / view.k; view.k = k2; apply();
+}, { passive: false });
+window.addEventListener('resize', () => fit());
+
+function link(p) { return p ? `<a data-id="${esc(p.id)}">${esc(p.name)}</a> <span class="meta">${esc(life(p))}</span>` : '<span class="meta">inconnu</span>'; }
+function panel(p) {
+  const [fa, mo] = parents(p);
+  let h = `<h2>${esc(p.name)}</h2><div class="meta">${p.x === 'M' ? 'Homme' : p.x === 'F' ? 'Femme' : 'Sexe inconnu'}${p.sosa ? ` · Sosa ${p.sosa}` : ''}${p.nick ? ' · « ' + esc(p.nick) + ' »' : ''}</div>`;
+  if (p.o) h += `<div style="margin-top:6px">${esc(p.o)}</div>`;
+  if (p.e.length) {
+    h += '<h3>Événements</h3><ul>';
+    p.e.forEach(e => { h += `<li class="ev"><b>${esc(e.l)}</b> ${esc(dateFr(e.d))}${e.v ? ' — ' + esc(e.v) : ''}${e.age ? ` <span class="chip">${esc(e.age)}</span>` : ''}${e.cause ? ' (' + esc(e.cause) + ')' : ''}${e.p ? `<span class="pl">${esc(e.p)}</span>` : ''}</li>`; });
+    h += '</ul>';
+  }
+  h += `<h3>Parents</h3><ul><li>${link(fa)}</li><li>${link(mo)}</li></ul>`;
+  spouses(p).forEach(({ fam, sp }) => {
+    const m = fam.marr;
+    h += `<h3>Union${m ? ' · ' + esc(dateFr(m.d)) : ''}</h3><ul><li>${link(sp)}${m?.p ? `<span class="meta" style="display:block;font-size:12.5px">${esc(m.p)}</span>` : ''}</li></ul>`;
+    fam.e.filter(e => e.t !== 'MARR').forEach(e => { h += `<div class="meta">${esc(e.l)} ${esc(dateFr(e.d))} ${esc(e.p || '')}</div>`; });
+    const ch = fam.c.map(id => P.get(id)).filter(Boolean);
+    if (ch.length) { h += `<div class="meta" style="margin-top:6px">${ch.length} enfant${ch.length > 1 ? 's' : ''}</div><ul>` + ch.map(c => `<li>${link(c)}</li>`).join('') + '</ul>'; }
+  });
+  const sib = siblings(p);
+  if (sib.length) h += `<h3>Frères et sœurs (${sib.length})</h3><ul>` + sib.map(s => `<li>${link(s)}</li>`).join('') + '</ul>';
+  const notes = p.n;
+  if (notes.length) h += '<h3>Notes</h3>' + notes.map(n => `<div class="note">${esc(n)}</div>`).join('');
+  $('#panel').innerHTML = h;
+}
+$('#panel').addEventListener('click', e => { const a = e.target.closest('a[data-id]'); if (a) setFocus(a.dataset.id); });
+
+// ---------- Recherche ----------
+const norm = s => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+DATA.persons.forEach(p => p.key = norm(p.name + ' ' + (p.by ?? '') + ' ' + (p.birth?.p ?? '')));
+let resSel = 0, resList = [];
+$('#q').addEventListener('input', e => {
+  const terms = norm(e.target.value).split(/\s+/).filter(Boolean);
+  resList = terms.length ? DATA.persons.filter(p => terms.every(t => p.key.includes(t))).slice(0, 40) : [];
+  resSel = 0; drawRes();
+});
+function drawRes() {
+  const r = $('#res');
+  r.style.display = resList.length ? 'block' : 'none';
+  r.innerHTML = resList.map((p, i) => `<div data-id="${esc(p.id)}" class="${i === resSel ? 'sel' : ''}">${esc(p.name)} <small>${esc(life(p))} ${esc(city(p.birth))}</small></div>`).join('');
+}
+$('#q').addEventListener('keydown', e => {
+  if (e.key === 'ArrowDown') { resSel = Math.min(resSel + 1, resList.length - 1); drawRes(); e.preventDefault(); }
+  if (e.key === 'ArrowUp') { resSel = Math.max(resSel - 1, 0); drawRes(); e.preventDefault(); }
+  if (e.key === 'Enter' && resList[resSel]) pick(resList[resSel].id);
+  if (e.key === 'Escape') { resList = []; drawRes(); }
+});
+$('#res').addEventListener('mousedown', e => { const d = e.target.closest('[data-id]'); if (d) pick(d.dataset.id); });
+$('#q').addEventListener('blur', () => setTimeout(() => { $('#res').style.display = 'none'; }, 150));
+function pick(id) { $('#q').value = ''; resList = []; drawRes(); setFocus(id); }
+
+// ---------- Onglets / thème ----------
+let statsDone = false, indexDone = false;
+function showTab(t) {
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  document.querySelectorAll('main section').forEach(s => s.classList.toggle('on', s.id === t));
+  if (t === 'stats' && !statsDone) { buildStats(); statsDone = true; }
+  if (t === 'index' && !indexDone) { buildIndex(); indexDone = true; }
+}
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => { showTab(b.dataset.tab); if (b.dataset.tab === 'tree') fit(); });
+$('#theme').onclick = () => {
+  const cur = document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  document.documentElement.dataset.theme = cur === 'dark' ? 'light' : 'dark';
+};
+
+// ---------- Statistiques ----------
+const tip = $('#tip');
+function showTip(e, html) { tip.innerHTML = html; tip.style.display = 'block'; const x = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8); tip.style.left = x + 'px'; tip.style.top = (e.clientY + 14) + 'px'; }
+function hideTip() { tip.style.display = 'none'; }
+const minOf = a => a.reduce((m, x) => x < m ? x : m, Infinity), maxOf = a => a.reduce((m, x) => x > m ? x : m, -Infinity);
+const mean = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
+const median = a => { if (!a.length) return null; const b = [...a].sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
+const countBy = (arr, f) => { const m = new Map(); arr.forEach(x => { const k = f(x); if (k != null && k !== '') m.set(k, (m.get(k) || 0) + 1); }); return m; };
+const topN = (m, n) => [...m.entries()].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]))).slice(0, n);
+const pct = (a, b) => b ? Math.round(100 * a / b) + ' %' : '–';
+const century = y => y == null ? null : Math.floor((y - 1) / 100) + 1;
+const centLabel = c => c + (c === 1 ? 'er' : 'e') + ' s.';
+
+function niceMax(v) { if (v <= 0) return 1; const p = Math.pow(10, Math.floor(Math.log10(v))); for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= v) return m * p; return 10 * p; }
+function ticks(max, n = 4) { const st = niceMax(max / n); const out = []; for (let v = 0; v <= max + 1e-9; v += st) out.push(+v.toFixed(6)); return out; }
+
+// Barres horizontales (classement)
+function hbars(rows, opts = {}) {
+  const lw = opts.labelW || 150, rowH = 26, w = 440, h = rows.length * rowH + 22;
+  const max = niceMax(Math.max(...rows.map(r => r[1]), 1));
+  const sc = v => (w - lw - 50) * v / max;
+  let s = `<svg viewBox="0 0 ${w} ${h}" role="img">`;
+  ticks(max).forEach(t => { const x = lw + sc(t); s += `<line class="gridl" x1="${x}" x2="${x}" y1="0" y2="${h - 18}"/><text x="${x}" y="${h - 4}" text-anchor="middle">${fmt(t)}</text>`; });
+  rows.forEach((r, i) => {
+    const y = i * rowH, bw = Math.max(sc(r[1]), 1);
+    s += `<g class="m" data-tip="${esc(r[2] || `<b>${esc(r[0])}</b> : ${fmt(r[1])}${opts.unit || ''}`)}"><rect class="hit" x="0" y="${y}" width="${w}" height="${rowH}"/>`;
+    s += `<text class="lbl" x="${lw - 8}" y="${y + 16}" text-anchor="end">${esc(String(r[0]).length > 24 ? String(r[0]).slice(0, 23) + '…' : r[0])}</text>`;
+    s += `<path class="bar" fill="${opts.color || 'var(--accent)'}" d="${barPathH(lw, y + 5, bw, rowH - 10)}"/>`;
+    s += `<text x="${lw + bw + 6}" y="${y + 16}">${fmt(r[1])}${opts.unit || ''}</text></g>`;
+  });
+  return s + '</svg>';
+}
+// Barre horizontale avec bout arrondi (4px) côté donnée, ancrée sur l'axe
+function barPathH(x, y, w, h) { const r = Math.min(4, w, h / 2); return `M${x},${y} H${x + w - r} Q${x + w},${y} ${x + w},${y + r} V${y + h - r} Q${x + w},${y + h} ${x + w - r},${y + h} H${x} Z`; }
+function barPathV(x, y0, w, h) { const r = Math.min(4, h, w / 2); const y = y0 - h; return `M${x},${y0} V${y + r} Q${x},${y} ${x + r},${y} H${x + w - r} Q${x + w},${y} ${x + w},${y + r} V${y0} Z`; }
+
+// Colonnes verticales, 1 ou 2 séries (groupées)
+function vbars(cats, series, opts = {}) {
+  const w = 440, h = 220, ml = 36, mb = 26, mt = 8, pw = w - ml - 6, ph = h - mb - mt;
+  const max = niceMax(maxOf([1, ...series.flatMap(s => s.values.filter(v => v != null))]));
+  const band = pw / cats.length, gap = 2, inner = Math.min(36, (band * 0.78 - gap * (series.length - 1)) / series.length);
+  const y = v => mt + ph - ph * v / max;
+  let s = `<svg viewBox="0 0 ${w} ${h}" role="img">`;
+  ticks(max).forEach(t => { s += `<line class="gridl" x1="${ml}" x2="${w}" y1="${y(t)}" y2="${y(t)}"/><text x="${ml - 6}" y="${y(t) + 4}" text-anchor="end">${fmt(t)}</text>`; });
+  const every = Math.ceil(cats.length / 14);
+  cats.forEach((c, i) => {
+    const x0 = ml + i * band, gw = inner * series.length + gap * (series.length - 1), gx = x0 + (band - gw) / 2;
+    const tipHtml = `<b>${esc(c)}</b>` + series.map(se => `<br>${series.length > 1 ? esc(se.name) + ' : ' : ''}<b>${se.values[i] == null ? '–' : fmt(se.values[i])}</b>${opts.unit || ''}${se.extra ? ' ' + esc(se.extra[i] || '') : ''}`).join('');
+    s += `<g class="m" data-tip="${esc(tipHtml)}"><rect class="hit" x="${x0}" y="${mt}" width="${band}" height="${ph}"/>`;
+    series.forEach((se, j) => { const v = se.values[i]; if (v) s += `<path class="bar" fill="${se.color}" d="${barPathV(gx + j * (inner + gap), mt + ph, inner, ph * v / max)}"/>`; });
+    s += '</g>';
+    if (i % every === 0) s += `<text x="${x0 + band / 2}" y="${h - 8}" text-anchor="middle">${esc(c)}</text>`;
+  });
+  s += `<line x1="${ml}" x2="${w}" y1="${mt + ph}" y2="${mt + ph}" stroke="var(--text-2)" stroke-width="1"/>`;
+  return s + '</svg>';
+}
+function legend(items) { return '<div class="lg">' + items.map(([n, c]) => `<span><i style="background:${c}"></i>${esc(n)}</span>`).join('') + '</div>'; }
+function card(title, desc, body, table) {
+  const id = 'c' + Math.random().toString(36).slice(2, 8);
+  return `<div class="card">${table ? `<button class="tog" data-c="${id}">Tableau</button>` : ''}<h3>${esc(title)}</h3><div class="desc">${desc}</div><div id="${id}">${body}</div>${table ? `<div id="${id}t" style="display:none">${table}</div>` : ''}</div>`;
+}
+function table(head, rows) {
+  const isNum = v => /^[~\d\s.,%–-]+( ans)?$/.test(String(v).replace(/&nbsp;|\u202f/g, ' ').trim());
+  const num = head.map((_, i) => i > 0 && rows.length && rows.every(r => isNum(r[i])));
+  return '<table class="t"><tr>' + head.map((h, i) => `<th class="${num[i] ? 'n' : ''}">${esc(h)}</th>`).join('') + '</tr>' + rows.map(r => '<tr>' + r.map((c, i) => `<td class="${num[i] ? 'n' : ''}">${c}</td>`).join('') + '</tr>').join('') + '</table>';
+}
+function tile(k, v, s = '') { return `<div class="tile"><div class="k">${esc(k)}</div><div class="v">${v}</div><div class="s">${s}</div></div>`; }
+const plink = p => `<a data-id="${esc(p.id)}">${esc(p.name)}</a>`;
+
+function buildStats() {
+  const ps = DATA.persons, fs = DATA.families, n = ps.length;
+  const men = ps.filter(p => p.x === 'M'), women = ps.filter(p => p.x === 'F');
+  const years = ps.flatMap(p => [p.by, p.dy]).concat(fs.map(f => f.marr?.y)).filter(y => y);
+  const minY = minOf(years), maxY = maxOf(years);
+  const surnames = countBy(ps, p => p.s && p.s.toUpperCase());
+  const placeNames = new Set(ps.flatMap(p => p.e.map(e => e.p)).concat(fs.flatMap(f => f.e.map(e => e.p))).filter(Boolean));
+  // âge au décès (dates exactes quand disponibles)
+  const ageAt = (p, y2, ev2) => { if (p.by == null || y2 == null) return null; let a = y2 - p.by; if (p.birth?.m && ev2?.m && p.birth.d && ev2.d) { const bm = p.birth.m, em = ev2.m; if (em < bm) a--; } return a >= 0 && a < 120 ? a : null; };
+  ps.forEach(p => { p.age = p.dead ? ageAt(p, p.dy, p.death) : null; });
+  const withAge = ps.filter(p => p.age != null);
+  // ascendance de la racine
+  const root = P.get(DATA.root);
+  // génération par génération ; « mult » = nombre de positions (Sosa) occupées par chaque ancêtre (implexe)
+  const gens = []; const seen = new Map();
+  let level = root ? new Map([[root.id, 1]]) : new Map();
+  for (let g = 0; level.size && g < 200; g++) {
+    gens[g] = { found: [...level.values()].reduce((s, x) => s + x, 0), ids: new Set(level.keys()) };
+    const next = new Map();
+    level.forEach((m, id) => { seen.set(id, (seen.get(id) || 0) + m); parents(P.get(id)).forEach(q => { if (q) next.set(q.id, (next.get(q.id) || 0) + m); }); });
+    level = next;
+  }
+  const nbGen = gens.length;
+  const ancestorsTot = gens.slice(1).reduce((s, g) => s + g.found, 0);
+  const distinctAnc = new Set(gens.slice(1).flatMap(g => [...g.ids])).size;
+  let oldest = null; seen.forEach((_, id) => { const p = P.get(id); if (p.by && id !== root?.id && (!oldest || p.by < oldest.by)) oldest = p; });
+  // descendance la plus nombreuse
+  const descCount = id => { const seenD = new Set(), stack = [P.get(id)]; while (stack.length) { childrenOf(stack.pop()).forEach(c => { if (!seenD.has(c.id)) { seenD.add(c.id); stack.push(c); } }); } return seenD.size; };
+  // familles
+  const famInfo = fs.map(f => {
+    const h = P.get(f.h), w = P.get(f.w), my = f.marr?.y ?? null;
+    const kids = f.c.map(id => P.get(id)).filter(Boolean);
+    const kb = kids.map(k => k.by).filter(y => y).sort((a, b) => a - b);
+    return { f, h, w, my, kids, n: kids.length,
+      ageH: h && my ? ageAt(h, my, f.marr) : null, ageW: w && my ? ageAt(w, my, f.marr) : null,
+      first: kb[0] ?? null, last: kb[kb.length - 1] ?? null, ref: my ?? kb[0] ?? null };
+  });
+  const remarried = ps.filter(p => p.f.length > 1);
+  const isolated = ps.filter(p => !p.c && !p.f.length);
+  let h = '';
+  h += '<h2>Vue d’ensemble</h2><div class="tiles">';
+  h += tile('Individus', fmt(n), `${fmt(men.length)} hommes · ${fmt(women.length)} femmes${n - men.length - women.length ? ' · ' + (n - men.length - women.length) + ' inconnus' : ''}`);
+  h += tile('Familles / unions', fmt(fs.length), `${fmt(fs.filter(f => f.marr).length)} mariages renseignés`);
+  h += tile('Patronymes', fmt(surnames.size), `le plus fréquent : ${esc(topN(surnames, 1)[0]?.[0] || '–')}`);
+  h += tile('Lieux', fmt(placeNames.size), 'lieux distincts cités');
+  h += tile('Période couverte', isFinite(minY) ? `${minY} – ${maxY}` : '–', isFinite(minY) ? `${maxY - minY} ans d’histoire` : '');
+  h += tile('Générations', fmt(nbGen), `depuis ${esc(root?.name || '–')}`);
+  h += tile('Ancêtres retrouvés', fmt(distinctAnc), ancestorsTot > distinctAnc ? `${fmt(ancestorsTot)} positions · implexe ${pct(ancestorsTot - distinctAnc, ancestorsTot)}` : 'ancêtres distincts');
+  h += tile('Plus ancien ancêtre', oldest ? `<span style="font-size:18px">${oldest.by}</span>` : '–', oldest ? plink(oldest) : '');
+  h += tile('Espérance de vie moyenne', withAge.length ? fmt(mean(withAge.map(p => p.age))) + ' ans' : '–', `médiane ${fmt(median(withAge.map(p => p.age)))} ans · ${fmt(withAge.length)} personnes`);
+  h += tile('Enfants par union', fmt(mean(famInfo.map(f => f.n))), `max ${fmt(maxOf([0, ...famInfo.map(f => f.n)]))}`);
+  h += tile('Sources · notes · médias', `${fmt(DATA.counts.sources)} · ${fmt(DATA.counts.notes)} · ${fmt(DATA.counts.media)}`, `${fmt(DATA.counts.citations)} citations`);
+  h += tile('Personnes isolées', fmt(isolated.length), 'sans parents ni union');
+  h += '</div>';
+
+  // Complétude
+  const comp = [
+    ['Date de naissance', ps.filter(p => p.birth?.d).length], ['Lieu de naissance', ps.filter(p => p.birth?.p).length],
+    ['Date de décès (décédés)', ps.filter(p => p.dead && p.death?.d).length, ps.filter(p => p.dead).length], ['Lieu de décès (décédés)', ps.filter(p => p.dead && p.death?.p).length, ps.filter(p => p.dead).length],
+    ['Profession', ps.filter(p => p.o).length], ['Parents connus', ps.filter(p => p.c).length],
+    ['Au moins une note', ps.filter(p => p.n.length).length],
+  ].map(([k, a, b = n]) => [k, Math.round(100 * a / Math.max(b, 1)), `<b>${esc(k)}</b> : ${fmt(a)} / ${fmt(b)} (${pct(a, b)})`]);
+  h += '<h2>Qualité et complétude des données</h2><div class="grid">';
+  h += card('Fiches renseignées', 'Part des individus pour lesquels l’information est connue', hbars(comp, { unit: ' %', labelW: 170 }), table(['Information', '%'], comp.map(r => [esc(r[0]), r[1] + ' %'])));
+  const genRows = gens.map((g, i) => [i, g.found, Math.pow(2, i)]).slice(1);
+  h += card('Complétude de l’ascendance', `Ancêtres retrouvés par génération depuis ${esc(root?.name || '')} (sur 2<sup>n</sup> possibles)`,
+    hbars(genRows.map(([g, f, t]) => [`Gén. ${g}`, Math.round(1000 * f / t) / 10, `<b>Génération ${g}</b> : ${fmt(f)} / ${fmt(t)} ancêtres (${fmt(100 * f / t)} %)`]), { unit: ' %', labelW: 70 }),
+    table(['Génération', 'Trouvés', 'Possibles', '%'], genRows.map(([g, f, t]) => [g, fmt(f), fmt(t), fmt(100 * f / t) + ' %'])));
+  h += '</div>';
+
+  // Démographie dans le temps
+  const decades = []; const d0 = Math.floor(minY / 10) * 10;
+  const byDec = countBy(ps, p => p.by && Math.floor(p.by / 10) * 10), mDec = countBy(famInfo, f => f.my && Math.floor(f.my / 10) * 10), dDec = countBy(ps, p => p.dy && Math.floor(p.dy / 10) * 10);
+  const bucket = (maxY - minY) > 400 ? 50 : (maxY - minY) > 200 ? 25 : 10;
+  const b0 = Math.floor(minY / bucket) * bucket;
+  for (let y = b0; y <= maxY; y += bucket) decades.push(y);
+  const sumRange = (m, y) => { let s = 0; m.forEach((v, k) => { if (k >= y && k < y + bucket) s += v; }); return s; };
+  h += '<h2>Chronologie</h2><div class="grid">';
+  h += card('Naissances dans le temps', `Nombre de naissances par tranche de ${bucket} ans`, vbars(decades.map(String), [{ name: 'Naissances', values: decades.map(y => sumRange(byDec, y)), color: 'var(--accent)' }]),
+    table(['Période', 'Naissances', 'Mariages', 'Décès'], decades.map(y => [`${y}–${y + bucket - 1}`, sumRange(byDec, y), sumRange(mDec, y), sumRange(dDec, y)])));
+  h += card('Mariages dans le temps', `Nombre de mariages par tranche de ${bucket} ans`, vbars(decades.map(String), [{ name: 'Mariages', values: decades.map(y => sumRange(mDec, y)), color: 'var(--accent)' }]));
+  const MO = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+  const monthOf = (arr) => { const c = Array(12).fill(0); arr.forEach(e => { if (e?.m) c[e.m - 1]++; }); return c; };
+  const mb = monthOf(ps.map(p => p.e.find(e => e.t === 'BIRT'))), md = monthOf(ps.map(p => p.e.find(e => e.t === 'DEAT'))), mm = monthOf(fs.map(f => f.marr));
+  h += card('Saisonnalité des naissances', 'Naissances par mois (dates complètes uniquement)', vbars(MO, [{ name: 'Naissances', values: mb, color: 'var(--accent)' }]));
+  h += card('Saisonnalité des mariages', 'Mariages par mois — l’Avent et le Carême étaient traditionnellement évités', vbars(MO, [{ name: 'Mariages', values: mm, color: 'var(--accent)' }]));
+  h += card('Saisonnalité des décès', 'Décès par mois', vbars(MO, [{ name: 'Décès', values: md, color: 'var(--accent)' }]),
+    table(['Mois', 'Naissances', 'Mariages', 'Décès'], MO.map((m, i) => [m, mb[i], mm[i], md[i]])));
+  h += '</div>';
+
+  // Longévité
+  const cents = [...new Set(withAge.map(p => century(p.by)))].sort((a, b) => a - b);
+  const avgBy = (list, c) => { const a = list.filter(p => century(p.by) === c).map(p => p.age); return a.length ? Math.round(mean(a) * 10) / 10 : null; };
+  const cntBy = (list, c) => list.filter(p => century(p.by) === c && p.age != null).length;
+  h += '<h2>Longévité et mortalité</h2><div class="grid">';
+  h += card('Âge moyen au décès par siècle de naissance', 'Hommes et femmes, personnes dont les deux dates sont connues',
+    legend([['Hommes', 'var(--man)'], ['Femmes', 'var(--woman)']]) + vbars(cents.map(centLabel), [
+      { name: 'Hommes', values: cents.map(c => avgBy(men, c)), color: 'var(--man)', extra: cents.map(c => `(${cntBy(men, c)} pers.)`) },
+      { name: 'Femmes', values: cents.map(c => avgBy(women, c)), color: 'var(--woman)', extra: cents.map(c => `(${cntBy(women, c)} pers.)`) }], { unit: ' ans' }),
+    table(['Siècle', 'Hommes', 'Femmes', 'Ensemble'], cents.map(c => [centLabel(c), fmt(avgBy(men, c)), fmt(avgBy(women, c)), fmt(avgBy(withAge, c))])));
+  const ageBins = []; for (let a = 0; a < 110; a += 10) ageBins.push(a);
+  h += card('Répartition des âges au décès', 'Nombre de personnes par tranche d’âge',
+    legend([['Hommes', 'var(--man)'], ['Femmes', 'var(--woman)']]) + vbars(ageBins.map(a => `${a}+`), [
+      { name: 'Hommes', values: ageBins.map(a => men.filter(p => p.age != null && p.age >= a && p.age < a + 10).length), color: 'var(--man)' },
+      { name: 'Femmes', values: ageBins.map(a => women.filter(p => p.age != null && p.age >= a && p.age < a + 10).length), color: 'var(--woman)' }]));
+  const mortRows = cents.map(c => { const all = withAge.filter(p => century(p.by) === c); return [centLabel(c), all.length ? Math.round(1000 * all.filter(p => p.age < 1).length / all.length) / 10 : 0, all.length ? Math.round(1000 * all.filter(p => p.age < 15).length / all.length) / 10 : 0, all.length]; });
+  h += card('Mortalité infantile et juvénile', 'Part des décès survenus avant 1 an et avant 15 ans, par siècle de naissance',
+    legend([['Avant 1 an', 'var(--man)'], ['Avant 15 ans', 'var(--woman)']]) + vbars(mortRows.map(r => r[0]), [{ name: 'Avant 1 an', values: mortRows.map(r => r[1]), color: 'var(--man)' }, { name: 'Avant 15 ans', values: mortRows.map(r => r[2]), color: 'var(--woman)' }], { unit: ' %' }),
+    table(['Siècle', '< 1 an', '< 15 ans', 'Effectif'], mortRows.map(r => [r[0], r[1] + ' %', r[2] + ' %', r[3]])));
+  const oldestLived = [...withAge].sort((a, b) => b.age - a.age).slice(0, 12);
+  h += card('Les doyens', 'Personnes ayant vécu le plus longtemps', table(['Personne', 'Naissance', 'Décès', 'Âge'], oldestLived.map(p => [plink(p), p.by, p.dy, p.age + ' ans'])));
+  h += '</div>';
+
+  // Unions et enfants
+  const fcent = [...new Set(famInfo.filter(f => f.ref).map(f => century(f.ref)))].sort((a, b) => a - b);
+  const famAvg = (c, key) => { const a = famInfo.filter(f => century(f.ref) === c && f[key] != null).map(f => f[key]); return a.length ? Math.round(mean(a) * 10) / 10 : null; };
+  h += '<h2>Unions et enfants</h2><div class="tiles">';
+  const aH = famInfo.map(f => f.ageH).filter(a => a != null && a > 12), aW = famInfo.map(f => f.ageW).filter(a => a != null && a > 12);
+  const firstChildW = famInfo.filter(f => f.w?.by && f.first).map(f => f.first - f.w.by).filter(a => a > 12 && a < 55);
+  const firstChildH = famInfo.filter(f => f.h?.by && f.first).map(f => f.first - f.h.by).filter(a => a > 12 && a < 80);
+  const diff = famInfo.filter(f => f.h?.by && f.w?.by).map(f => f.h.by - f.w.by);
+  const marrToFirst = famInfo.filter(f => f.my && f.first).map(f => f.first - f.my).filter(a => a >= 0 && a < 25);
+  h += tile('Âge moyen au mariage (hommes)', aH.length ? fmt(mean(aH)) + ' ans' : '–', `${aH.length} mariages`);
+  h += tile('Âge moyen au mariage (femmes)', aW.length ? fmt(mean(aW)) + ' ans' : '–', `${aW.length} mariages`);
+  h += tile('Écart d’âge moyen entre époux', diff.length ? fmt(mean(diff)) + ' ans' : '–', `mari plus âgé dans ${pct(diff.filter(d => d > 0).length, diff.length)} des cas`);
+  h += tile('Âge au 1er enfant (mères)', firstChildW.length ? fmt(mean(firstChildW)) + ' ans' : '–', `pères : ${firstChildH.length ? fmt(mean(firstChildH)) + ' ans' : '–'}`);
+  h += tile('Délai mariage → 1er enfant', marrToFirst.length ? fmt(mean(marrToFirst)) + ' ans' : '–', `${pct(marrToFirst.filter(a => a === 0).length, marrToFirst.length)} la même année`);
+  h += tile('Personnes remariées', fmt(remarried.length), `${fmt(remarried.filter(p => p.x === 'M').length)} hommes · ${fmt(remarried.filter(p => p.x === 'F').length)} femmes`);
+  h += tile('Unions sans enfant connu', fmt(famInfo.filter(f => !f.n).length), pct(famInfo.filter(f => !f.n).length, famInfo.length));
+  h += tile('Jumeaux probables', fmt(famInfo.reduce((s, f) => { const d = f.kids.filter(k => k.birth?.d && /^\d/.test(k.birth.d)).map(k => k.birth.d); return s + (d.length - new Set(d).size); }, 0)), 'enfants nés le même jour');
+  h += '</div><div class="grid" style="margin-top:14px">';
+  h += card('Nombre d’enfants par union', 'Combien de familles ont 0, 1, 2… enfants', vbars([...Array(maxOf([1, ...famInfo.map(f => f.n)]) + 1).keys()].map(String), [{ name: 'Familles', values: [...Array(maxOf([1, ...famInfo.map(f => f.n)]) + 1).keys()].map(k => famInfo.filter(f => f.n === k).length), color: 'var(--accent)' }]));
+  h += card('Enfants par union, par siècle', 'Nombre moyen d’enfants connus', vbars(fcent.map(centLabel), [{ name: 'Enfants', values: fcent.map(c => famAvg(c, 'n')), color: 'var(--accent)' }]),
+    table(['Siècle', 'Enfants/union', 'Âge mariage H', 'Âge mariage F', 'Unions'], fcent.map(c => [centLabel(c), fmt(famAvg(c, 'n')), fmt(famAvg(c, 'ageH')), fmt(famAvg(c, 'ageW')), famInfo.filter(f => century(f.ref) === c).length])));
+  h += card('Âge au mariage par siècle', 'Âge moyen des époux le jour du mariage', legend([['Hommes', 'var(--man)'], ['Femmes', 'var(--woman)']]) +
+    vbars(fcent.map(centLabel), [{ name: 'Hommes', values: fcent.map(c => famAvg(c, 'ageH')), color: 'var(--man)' }, { name: 'Femmes', values: fcent.map(c => famAvg(c, 'ageW')), color: 'var(--woman)' }], { unit: ' ans' }));
+  const bigFam = [...famInfo].sort((a, b) => b.n - a.n).slice(0, 10);
+  h += card('Familles les plus nombreuses', 'Unions avec le plus d’enfants connus', table(['Couple', 'Mariage', 'Enfants'], bigFam.map(f => [`${f.h ? plink(f.h) : '?'} & ${f.w ? plink(f.w) : '?'}`, f.my || '–', f.n])));
+  // les plus grandes descendances viennent des personnes les plus anciennes : on ne calcule que pour 80 candidats
+  const descKey = p => p.by ?? (p.c ? 9999 : 0);
+  const desc = ps.filter(p => p.f.length).sort((a, b) => descKey(a) - descKey(b)).slice(0, 80).map(p => [p, descCount(p.id)]).sort((a, b) => b[1] - a[1]).slice(0, 10);
+  h += card('Plus grandes descendances', 'Nombre de descendants connus dans l’arbre', table(['Personne', 'Naissance', 'Descendants'], desc.map(([p, c]) => [plink(p), p.by || '–', fmt(c)])));
+  h += '</div>';
+
+  // Noms et prénoms
+  const firstName = p => (p.g || '').split(/[\s,]+/)[0];
+  h += '<h2>Noms et prénoms</h2><div class="grid">';
+  const ts = topN(surnames, 15);
+  h += card('Patronymes les plus fréquents', `${fmt(surnames.size)} patronymes différents`, hbars(ts, { labelW: 140 }), table(['Patronyme', 'Personnes'], topN(surnames, 100).map(r => [esc(r[0]), r[1]])));
+  const fm = countBy(men, firstName), ff = countBy(women, firstName);
+  h += card('Prénoms masculins', 'Premier prénom des hommes', hbars(topN(fm, 12), { labelW: 140, color: 'var(--man)' }));
+  h += card('Prénoms féminins', 'Premier prénom des femmes', hbars(topN(ff, 12), { labelW: 140, color: 'var(--woman)' }));
+  const nbPren = countBy(ps.filter(p => p.g), p => p.g.split(/[\s,]+/).filter(Boolean).length);
+  h += card('Nombre de prénoms', 'Combien de prénoms porte chaque personne', vbars([...nbPren.keys()].sort().map(k => k + ' prénom' + (k > 1 ? 's' : '')), [{ name: 'Personnes', values: [...nbPren.keys()].sort().map(k => nbPren.get(k)), color: 'var(--accent)' }]));
+  h += '</div>';
+
+  // Lieux
+  const allEvents = ps.flatMap(p => p.e.map(e => ({ e, p }))).concat(fs.flatMap(f => f.e.map(e => ({ e }))));
+  const placeMap = new Map(DATA.places.map(pl => [pl.name, pl]));
+  const bplace = countBy(ps, p => p.birth?.p && (placeMap.get(p.birth.p)?.city || city(p.birth)));
+  const dept = countBy(allEvents, ({ e }) => e.p && placeMap.get(e.p)?.department);
+  const country = countBy(allEvents, ({ e }) => e.p && placeMap.get(e.p)?.country);
+  const moved = ps.filter(p => p.birth?.p && p.death?.p);
+  const sameP = moved.filter(p => p.birth.p === p.death.p).length;
+  h += '<h2>Géographie</h2><div class="tiles">';
+  h += tile('Décédés dans leur commune de naissance', pct(sameP, moved.length), `${fmt(sameP)} sur ${fmt(moved.length)} personnes`);
+  h += tile('Départements / provinces', fmt(dept.size), 'cités dans les événements');
+  h += tile('Pays', fmt(country.size), esc(topN(country, 3).map(r => r[0]).join(', ')));
+  h += '</div><div class="grid" style="margin-top:14px">';
+  h += card('Communes de naissance', 'Lieux de naissance les plus fréquents', hbars(topN(bplace, 15), { labelW: 170 }), table(['Commune', 'Naissances'], topN(bplace, 200).map(r => [esc(r[0]), r[1]])));
+  if (dept.size) h += card('Départements', 'Tous événements confondus', hbars(topN(dept, 15), { labelW: 170 }), table(['Département', 'Événements'], topN(dept, 200).map(r => [esc(r[0]), r[1]])));
+  if (country.size > 1) h += card('Pays', 'Tous événements confondus', hbars(topN(country, 10), { labelW: 140 }));
+  h += '</div>';
+
+  // Professions
+  const occ = countBy(ps.flatMap(p => p.e.filter(e => e.t === 'OCCU' && e.v).map(e => e.v.trim().toLowerCase()).filter((v, i, a) => a.indexOf(v) === i)), x => x);
+  if (occ.size) {
+    h += '<h2>Professions</h2><div class="grid">';
+    h += card('Métiers les plus représentés', `${fmt(occ.size)} intitulés différents`, hbars(topN(occ, 15).map(([k, v]) => [k[0].toUpperCase() + k.slice(1), v]), { labelW: 170 }), table(['Profession', 'Personnes'], topN(occ, 300).map(r => [esc(r[0]), r[1]])));
+    const occCent = new Map(); ps.forEach(p => p.e.filter(e => e.t === 'OCCU' && e.v).forEach(e => { const c = century(e.y || p.by); if (!c) return; const m = occCent.get(c) || new Map(); m.set(e.v.toLowerCase(), (m.get(e.v.toLowerCase()) || 0) + 1); occCent.set(c, m); }));
+    h += card('Métier dominant par siècle', 'Profession la plus citée selon l’époque', table(['Siècle', 'Profession', 'Personnes'], [...occCent.keys()].sort((a, b) => a - b).map(c => { const t = topN(occCent.get(c), 1)[0]; return [centLabel(c), esc(t[0]), t[1]]; })));
+    h += '</div>';
+  }
+
+  const types = countBy(allEvents, ({ e }) => e.l);
+  h += '<h2>Événements enregistrés</h2><div class="grid">';
+  h += card('Types d’événements', `${fmt(allEvents.length)} événements au total`, hbars(topN(types, 15), { labelW: 170 }));
+  h += '</div>';
+
+  const wrap = $('#statsWrap'); wrap.innerHTML = h;
+  wrap.addEventListener('mousemove', e => { const g = e.target.closest('[data-tip]'); if (g) showTip(e, g.dataset.tip); else hideTip(); });
+  wrap.addEventListener('mouseleave', hideTip);
+  wrap.addEventListener('click', e => {
+    const a = e.target.closest('a[data-id]'); if (a) return setFocus(a.dataset.id);
+    const t = e.target.closest('.tog'); if (t) { const c = $('#' + t.dataset.c), tb = $('#' + t.dataset.c + 't'); const show = tb.style.display === 'none'; tb.style.display = show ? '' : 'none'; c.style.display = show ? 'none' : ''; t.textContent = show ? 'Graphique' : 'Tableau'; }
+  });
+}
+
+// ---------- Index ----------
+let sortKey = 's', sortDir = 1;
+function buildIndex() { drawIndex(); $('#iq').oninput = drawIndex; }
+function drawIndex() {
+  const terms = norm($('#iq').value).split(/\s+/).filter(Boolean);
+  let rows = DATA.persons.filter(p => terms.every(t => p.key.includes(t) || norm(p.o).includes(t)));
+  const val = p => ({ s: (p.s + ' ' + p.g).toLowerCase(), by: p.by ?? 9999, dy: p.dy ?? 9999, bp: (p.birth?.p || '~').toLowerCase(), o: (p.o || '~').toLowerCase() })[sortKey];
+  rows.sort((a, b) => (val(a) > val(b) ? 1 : val(a) < val(b) ? -1 : 0) * sortDir);
+  const shown = rows.slice(0, 1000);
+  $('#itab').innerHTML = `<div class="meta" style="margin-bottom:8px;color:var(--text-2)">${fmt(rows.length)} personnes${rows.length > 1000 ? ' (1000 premières affichées)' : ''}</div>` +
+    '<table class="t"><tr>' + [['s', 'Nom'], ['by', 'Naissance'], ['bp', 'Lieu de naissance'], ['dy', 'Décès'], ['o', 'Profession']].map(([k, l]) => `<th data-k="${k}">${l}${sortKey === k ? (sortDir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('') + '</tr>' +
+    shown.map(p => `<tr><td><a data-id="${esc(p.id)}">${esc((p.s || '?').toUpperCase())} ${esc(p.g)}</a></td><td>${esc(dateFr(p.birth?.d))}</td><td>${esc(p.birth?.p || '')}</td><td>${esc(dateFr(p.death?.d))}</td><td>${esc(p.o || '')}</td></tr>`).join('') + '</table>';
+}
+$('#itab').addEventListener('click', e => {
+  const a = e.target.closest('a[data-id]'); if (a) return setFocus(a.dataset.id);
+  const th = e.target.closest('th[data-k]'); if (th) { if (sortKey === th.dataset.k) sortDir *= -1; else { sortKey = th.dataset.k; sortDir = 1; } drawIndex(); }
+});
+
+// ---------- Démarrage ----------
+const fromHash = decodeURIComponent(location.hash.slice(1));
+if (fromHash && P.has(fromHash)) focusId = fromHash;
+if (!P.has(focusId)) focusId = DATA.persons[0]?.id;
+render(true);
+</script>
+</body>
+</html>

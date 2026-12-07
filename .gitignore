@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+# données personnelles : ne pas publier
+pages/
+fiches/
+resultat/
+export_liste/
+essai/
+*.db
+*.ged
+*_liste_p*.html
+!exemple/*.html
+*_fiches_*.html
