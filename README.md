@@ -14,6 +14,10 @@ Récupérer un arbre Geneanet que l'on peut consulter mais pas exporter, le mett
 ```bash
 python base/creer_base.py pages --sortie resultat
 ```
+   Facultatif : numérotez vos ancêtres en Sosa à partir de vous.
+```bash
+python base/sosa.py resultat/genealogie.db --souche "Jean MARTIN"
+```
 3. Compilez les statistiques :
 ```bash
 python statistiques/build_html.py resultat/genealogie.db resultat/arbre.html

@@ -31,6 +31,28 @@ On obtient `resultat/genealogie.db`, plus `resultat/arbre.ged`, le GEDCOM interm
 ### Comment les liens sont retrouvés
 Chaque ligne de la liste Geneanet nomme les parents et les conjoints **par leur nom** (« fils de Pierre MARTIN et Marie LEROY »). Le script retrouve la bonne personne en départageant les homonymes par les conjoints et les dates. Il indique ensuite le nombre de filiations qu'il n'a pas pu résoudre, par exemple parce qu'un parent est masqué ou qu'il y a trop d'homonymes. Les fiches individuelles donnent des liens exacts et corrigent ces cas.
 
+## Numéros Sosa depuis vous : `sosa.py`
+Sur Geneanet, les numéros Sosa partent de la « souche » choisie par le propriétaire de l'arbre. Pour les recalculer avec **vous** comme numéro 1 :
+```bash
+python base/sosa.py resultat/genealogie.db --souche "Jean MARTIN"
+```
+Si plusieurs personnes portent ce nom, le script les liste avec leur identifiant ; relancez alors avec `--id @I1234@`.
+
+Rappel : la souche porte le numéro 1, son père 2 et sa mère 3. Le père du numéro *n* porte 2*n*, sa mère 2*n* + 1. Les hommes ont donc un numéro pair, les femmes un numéro impair, et chaque génération double (4 à 7 : grands-parents, 8 à 15 : arrière-grands-parents…).
+
+Le script :
+- met le nouveau numéro dans `individuals.sosa` et garde l'ancien dans `individuals.sosa_geneanet` ;
+- remplit la table `sosa` (`sosa`, `individual_id`, `generation`) avec tous les numéros. Un même ancêtre peut y figurer plusieurs fois : c'est un **implexe**, quand deux de vos ancêtres descendent d'un même couple ;
+- affiche le bilan : ancêtres trouvés et complétude par génération, implexes, ancêtres les plus anciens.
+
+Relancez ensuite `statistiques/build_html.py` : l'arbre et l'onglet Statistiques (complétude de l'ascendance par génération) partent alors de vous.
+
+Vos ancêtres, génération par génération :
+```sql
+SELECT s.generation, s.sosa, v.full_name, v.birth_year, v.death_year
+FROM sosa s JOIN v_individuals v ON v.id = s.individual_id ORDER BY s.sosa;
+```
+
 ## Contenu de la base
 
 | Table | Contenu |
@@ -89,3 +111,4 @@ SELECT husband, wife, marriage_year, nb_children FROM v_families WHERE nb_childr
 | `geneanet_liste.py` | lit les pages de liste ; lancé seul, il enchaîne base **et** page HTML en une commande (`python base/geneanet_liste.py pages --sortie resultat`) |
 | `geneanet_fiches.py` | lit les fiches individuelles |
 | `gedcom_to_sqlite.py` | convertit un GEDCOM en SQLite (`python base/gedcom_to_sqlite.py arbre.ged genealogie.db`) |
+| `sosa.py` | renumérote les ancêtres en Sosa depuis la personne de votre choix (voir plus haut) |
