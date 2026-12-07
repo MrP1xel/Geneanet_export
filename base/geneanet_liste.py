@@ -289,8 +289,21 @@ def appliquer_fiches(personnes: dict, familles: dict, fiches: dict) -> dict:
 
 
 def lignes_texte(niveau: int, tag: str, valeur: str) -> list[str]:
-    morceaux = (valeur or "").split("\n")
-    return [f"{niveau} {tag} {morceaux[0]}".rstrip()] + [f"{niveau + 1} CONT {m}".rstrip() for m in morceaux[1:]]
+    """Texte multiligne en GEDCOM : CONT pour chaque retour à la ligne, CONC pour couper les lignes trop longues
+    (la norme limite une ligne à 255 caractères ; on coupe à 200, jamais juste avant ou après une espace)."""
+    out = []
+    for k, ligne in enumerate((valeur or "").split("\n")):
+        ligne = ligne.rstrip()
+        bouts = []
+        while len(ligne) > 200:
+            c = 200
+            while c > 150 and (ligne[c - 1] == " " or ligne[c] == " "):
+                c -= 1
+            bouts.append(ligne[:c]); ligne = ligne[c:]
+        bouts.append(ligne)
+        out.append(f"{niveau} {tag} {bouts[0]}".rstrip() if k == 0 else f"{niveau + 1} CONT {bouts[0]}".rstrip())
+        out += [f"{niveau + 1} CONC {b}" for b in bouts[1:]]
+    return out
 
 
 def ecrire_gedcom(personnes, familles, chemin: Path, arbre: str, fiches: dict | None = None):
@@ -303,7 +316,14 @@ def ecrire_gedcom(personnes, familles, chemin: Path, arbre: str, fiches: dict | 
         for x in (f["h"], f["w"]):
             if x:
                 fams[x].append(k)
-    L = ["0 HEAD", "1 SOUR geneanet_liste", "1 GEDC", "2 VERS 5.5.1", "1 CHAR UTF-8"]
+    import datetime
+    auj = datetime.date.today()
+    mois = "JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC".split()[auj.month - 1]
+    L = ["0 HEAD", "1 SOUR GENEANET_EXPORT", "2 NAME Geneanet export", "2 VERS 1.0",
+         f"1 DATE {auj.day} {mois} {auj.year}", "1 SUBM @SUBM1@", f"1 FILE {chemin.name}",
+         "1 GEDC", "2 VERS 5.5.1", "2 FORM LINEAGE-LINKED", "1 CHAR UTF-8", "1 LANG French",
+         f"1 NOTE Arbre Geneanet « {arbre} », reconstitué depuis la liste des personnes",
+         "0 @SUBM1@ SUBM", "1 NAME Geneanet export"]
     for cle, p in personnes.items():
         L += [f"0 @{ids[cle]}@ INDI", f"1 NAME {p['prenoms']} /{p['nom']}/"]
         if p["prenoms"]:
