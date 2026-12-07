@@ -1,15 +1,16 @@
 # Geneanet export
 
-Récupérer un arbre Geneanet que l'on peut consulter mais pas exporter, le mettre en base SQLite, puis en tirer un arbre interactif et des statistiques.
+Récupérer **n'importe quel arbre Geneanet** que l'on peut consulter mais pas exporter, le mettre en base SQLite, puis en tirer un arbre interactif et des statistiques.
 
 | Étape | Dossier | Ce que vous obtenez |
 |---|---|---|
-| 1. Exporter toutes les pages de l'arbre | [`export/`](export/README.md) | des fichiers `PROPRIETAIRE_liste_p001-020.html`… avec toutes les personnes |
+| 1. Exporter l'arbre | [`export/`](export/README.md) | `NOM_DE_L_ARBRE_liste_p001-020.html`… (toutes les personnes) et, en option, `NOM_DE_L_ARBRE_fiches_00001-00500.html`… (la fiche de chaque personne) |
 | 2. Mettre en base SQLite | [`base/`](base/README.md) | `genealogie.db` (SQLite) et `arbre.ged` (GEDCOM) |
 | 3. Compiler les statistiques | [`statistiques/`](statistiques/README.md) | `arbre.html` (arbre, statistiques, index) et un rapport `statistiques.md` avec des CSV |
 
 ## En bref
-1. Sur Geneanet, ouvrez la page 1 de **Liste de toutes les personnes** de l'arbre, puis F12 → Console. Collez [`export/recuperer_pages.js`](export/recuperer_pages.js) et appuyez sur Entrée.
+1. Sur Geneanet, ouvrez **n'importe quelle page de l'arbre**, puis F12 → Console. Collez [`export/recuperer_pages.js`](export/recuperer_pages.js) et appuyez sur Entrée.
+   Pour avoir aussi les lieux, les dates complètes et les professions, collez ensuite [`export/recuperer_toutes_fiches.js`](export/recuperer_toutes_fiches.js). Il récupère la fiche de chaque personne, avec reprise automatique ; ajoutez alors `--fiches fiches` à la commande suivante.
 2. Mettez les fichiers téléchargés dans un dossier `pages/`, puis créez la base :
 ```bash
 python base/creer_base.py pages --sortie resultat
@@ -36,3 +37,5 @@ Pour essayer sans Geneanet, le dossier [`exemple/`](exemple) contient une page d
 - Le script fait une pause de 1,5 à 3 s entre deux pages pour ne pas surcharger le site. Gardez un usage personnel et raisonnable.
 - L'arbre appartient à son auteur : demandez-lui son accord avant de diffuser les données.
 - Les fichiers produits contiennent des données personnelles, parfois sur des personnes vivantes. Ne les publiez pas sur un site public : le RGPD exige l'accord de ces personnes.
+
+Les évolutions sont listées dans le [CHANGELOG](CHANGELOG.md).

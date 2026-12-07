@@ -1,13 +1,14 @@
-/* Récupère toutes les pages « Liste de toutes les personnes » d'un arbre Geneanet.
+/* Récupère toutes les pages « Liste de toutes les personnes » d'un arbre Geneanet,
+   pour n'importe quel arbre que vous pouvez consulter.
 
    Mode d'emploi :
-   1. Ouvrez la page 1 de la liste, par exemple
-      https://gw.geneanet.org/PROPRIETAIRE?lang=fr&m=LIST_IND&pg=1&sz=500
-   2. Ouvrez la console : F12 (ou Ctrl+Maj+J), onglet « Console ».
+   1. Ouvrez n'importe quelle page de l'arbre sur Geneanet (adresse en gw.geneanet.org/NOM_DE_L_ARBRE…),
+      par exemple sa page d'accueil ou la fiche d'une personne. Connectez-vous si l'arbre l'exige.
+   2. Ouvrez la console : F12 (ou Ctrl+Maj+J ; Cmd+Option+J sur Mac), onglet « Console ».
       Chrome peut demander de taper « allow pasting » avant de coller.
    3. Collez tout ce fichier et appuyez sur Entrée.
    4. Le navigateur télécharge un fichier toutes les 20 pages
-      (« PROPRIETAIRE_liste_p001-020.html »…). Acceptez les téléchargements multiples s'il le demande.
+      (« NOM_DE_L_ARBRE_liste_p001-020.html »…). Acceptez les téléchargements multiples s'il le demande.
 
    Seules les lignes des personnes sont conservées : votre jeton de connexion n'est pas
    dans les fichiers téléchargés.
@@ -18,15 +19,25 @@
   const PAR_FICHIER = 20;   // pages par fichier téléchargé
   const PAUSE_MS = [1500, 3000];
 
-  const url = new URL(location.href);
-  if (url.searchParams.get("m") !== "LIST_IND") {
-    console.error("Ouvrez d'abord une page « Liste de toutes les personnes » (adresse contenant m=LIST_IND).");
+  // L'arbre est le premier élément du chemin : gw.geneanet.org/NOM_DE_L_ARBRE?…
+  const arbre = location.pathname.split("/").filter(Boolean)[0];
+  if (!/(^|\.)geneanet\.org$/.test(location.hostname) || !arbre) {
+    console.error("Ouvrez d'abord une page de l'arbre sur Geneanet (adresse du type https://gw.geneanet.org/NOM_DE_L_ARBRE?…).");
     return;
   }
-  const arbre = url.pathname.replace(/^\/+|\/+$/g, "") || "arbre";
-  const pages = [...document.querySelectorAll('a[href*="m=LIST_IND"]')]
-    .map(a => +new URL(a.href, location.href).searchParams.get("pg")).filter(n => n > 0);
-  const derniere = Math.max(DEBUT, ...pages);
+  // Liste en français (le script Python lit « fils de », « marié »…) et 500 personnes par page.
+  const url = new URL(`/${arbre}`, location.origin);
+  url.searchParams.set("lang", "fr");
+  url.searchParams.set("m", "LIST_IND");
+  url.searchParams.set("sz", "500");
+  let derniere = DEBUT;
+  try {
+    url.searchParams.set("pg", 1);
+    const t = await (await fetch(url, { credentials: "include" })).text();
+    const d = new DOMParser().parseFromString(t, "text/html");
+    derniere = Math.max(DEBUT, ...[...d.querySelectorAll('a[href*="m=LIST_IND"]')]
+      .map(a => +new URL(a.getAttribute("href"), location.href).searchParams.get("pg")).filter(n => n > 0));
+  } catch (e) { /* le nombre de pages n'est qu'indicatif */ }
   console.log(`Arbre « ${arbre} » : pages ${DEBUT} à ${derniere} (au moins).`);
 
   const ENTREE = /<li>\s*(?:<a class="picto-sosa"[^>]*>[\s\S]*?<\/a>\s*)?<a href="([^"]+)">[\s\S]*?<\/li>/g;

@@ -2,12 +2,12 @@
    professions, notes, sources).
 
    Mode d'emploi :
-   1. Ouvrez n'importe quelle page de l'arbre sur gw.geneanet.org, par exemple sa page d'accueil.
+   1. Ouvrez n'importe quelle page de l'arbre sur Geneanet, par exemple sa page d'accueil.
    2. F12, onglet « Console » (ou Sources > Snippets), collez tout ce fichier, Entrée.
-   3. Un fichier est téléchargé toutes les 200 fiches (« PROPRIETAIRE_fiches_00001-00200.html »…).
+   3. Un fichier est téléchargé toutes les 200 fiches (« NOM_DE_L_ARBRE_fiches_00001-00200.html »…).
 
-   La liste des fiches est déjà dans le script (LISTE ci-dessous). Si elle est vide, le script
-   parcourt d'abord la « Liste de toutes les personnes » et récupère TOUTES les fiches de l'arbre.
+   La liste des fiches est mise dans le script par export/preparer_fiches.py (LISTE ci-dessous).
+   Pour TOUTES les fiches de l'arbre, utilisez plutôt recuperer_toutes_fiches.js (reprise automatique).
    Seul le contenu de la fiche est conservé : votre jeton de connexion n'est pas dans les fichiers.
    En cas d'arrêt, relancez avec DEBUT égal au numéro indiqué dans la console. */
 (async () => {
@@ -17,8 +17,8 @@
   const LISTE = /*__LISTE__*/[];   // [prénom, nom, occurrence] tels que dans les adresses Geneanet
 
   const arbre = location.pathname.split("/").filter(Boolean)[0];
-  if (location.hostname !== "gw.geneanet.org" || !arbre) {
-    console.error("Ouvrez d'abord une page de l'arbre sur gw.geneanet.org.");
+  if (!/(^|\.)geneanet\.org$/.test(location.hostname) || !arbre) {
+    console.error("Ouvrez d'abord une page de l'arbre sur Geneanet (adresse du type https://gw.geneanet.org/NOM_DE_L_ARBRE?…).");
     return;
   }
   const pause = ms => new Promise(r => setTimeout(r, ms));

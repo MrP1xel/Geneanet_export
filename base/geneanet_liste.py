@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Reconstruit un arbre à partir des pages « Liste de toutes les personnes » de Geneanet.
 
-Sur Geneanet : menu Rechercher (loupe) -> « Liste de toutes les personnes de l'arbre »
-(adresse du type https://gw.geneanet.org/PROPRIETAIRE?lang=fr&m=LIST_IND&pg=1&sz=500).
+Pages récupérées par export/recuperer_pages.js (ou enregistrées à la main depuis « Liste de toutes les personnes »,
+adresse du type https://gw.geneanet.org/NOM_DE_L_ARBRE?lang=fr&m=LIST_IND&pg=1&sz=500).
 Enregistrez chaque page (Ctrl+S) dans un même dossier, puis :
 
     python geneanet_liste.py DOSSIER_OU_FICHIERS... --sortie export_liste [--racine "Prénom NOM"]
